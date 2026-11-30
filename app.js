@@ -150,6 +150,17 @@ function design14(start){
  const energy={'イントロ':.27,'Aメロ':.45,'Bメロ':.67,'サビ':.95,'間奏':.52,'アウトロ':.24};
  const labels={'イントロ':'序奏','Aメロ':'第一主題','Bメロ':'展開部','サビ':'到達点','間奏':'第二主題','アウトロ':'終結部'};
  const form=names.map(name=>({name,label:labels[name],bars:['イントロ','アウトロ','間奏'].includes(name)?pick([2,4]):pick([4,4,6,8]),energy:energy[name]}));
+ // V58.1: retain complete thematic development and at least 60 seconds of score time.
+ const minBars=Math.ceil(bpm/METER_BEATS[meter]);
+ if(!form.some((x,i)=>x.name==='Aメロ'&&form.slice(0,i).some(y=>y.name==='Aメロ')&&form.slice(0,i).some(y=>y.name==='Bメロ'||y.name==='間奏'||y.name==='サビ'))){
+  const at=form.at(-1)?.name==='アウトロ'?form.length-1:form.length;
+  form.splice(at,0,{name:'Aメロ',label:labels['Aメロ'],bars:4,energy:energy['Aメロ']});
+ }
+ if(form.at(-1)?.name!=='アウトロ')form.push({name:'アウトロ',label:labels['アウトロ'],bars:2,energy:energy['アウトロ']});
+ const expandable=form.filter(x=>['Aメロ','Bメロ','サビ'].includes(x.name));
+ let total=form.reduce((n,x)=>n+x.bars,0),cursor=0;
+ while(total<minBars){expandable[cursor++%expandable.length].bars+=4;total+=4;}
+
  return {id:++serial14,start,end:start+form.reduce((n,x)=>n+x.bars,0),form,person,game,meter,bpm,key:null,scale:null};
 }
 function musicGoal(){return $('musicGoal')?.value||'song';}

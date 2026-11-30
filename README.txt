@@ -1,1 +1,1 @@
-Replace app.js only. Existing data/assets unchanged. V58 adds motif-guided proposals to 25% of phrase candidates when eligible. Relative evidence is not a calibrated probability. Existing selection may reject proposals. Structure roles remain V57; raw legacy histograms and structure rates are not used for new decisions. Browser/audio not tested.
+Ver.58.1: minimum planned song duration 60 seconds, thematic return and outro. Replace app.js only. Session timer unchanged. Browser playback not tested.
