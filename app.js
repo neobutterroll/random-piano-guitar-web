@@ -143,23 +143,14 @@ function design14(start){
  const mode=el.melodyMeter?.value||'4/4';
  const meter=mode==='random'?pick(['4/4','3/4','6/8','2/4','5/4'].filter(x=>x!==track14?.meter)):mode;
  const bpm=Math.max(40,Math.min(240,(Number(el.melodyTempo?.value)||100)*person.tempo*(.9+Math.random()*.2)));
- const blocks=99; // form length is determined by musical sections below
- const forms=[['イントロ','Aメロ','Bメロ','サビ','間奏','Aメロ','サビ','アウトロ'],['Aメロ','サビ','Aメロ','Bメロ','サビ','アウトロ'],['イントロ','Aメロ','Bメロ','サビ','間奏','Bメロ','サビ','アウトロ']];
- const gameForms=[['イントロ','Aメロ','間奏','Bメロ','サビ','Aメロ','アウトロ'],['Aメロ','Bメロ','間奏','Aメロ','アウトロ'],['イントロ','Aメロ','Bメロ','サビ','間奏','サビ','アウトロ']];
- const freeForms=[['Aメロ','Bメロ','Aメロ','アウトロ'],['Aメロ','Bメロ','間奏','サビ','アウトロ'],['Aメロ','Bメロ','サビ'],['イントロ','Aメロ','間奏','Aメロ','アウトロ'],['Aメロ','Bメロ','Aメロ','Bメロ','アウトロ']];const names=pick([...freeForms,...(game?gameForms:forms)]).slice();while(names.length>blocks){let j=names.findIndex(x=>['イントロ','間奏','Bメロ'].includes(x));names.splice(j<0?1:j,1);}
- const energy={'イントロ':.27,'Aメロ':.45,'Bメロ':.67,'サビ':.95,'間奏':.52,'アウトロ':.24};
+ const forms=[['イントロ','Aメロ','Bメロ','サビ','間奏','Aメロ','サビ','アウトロ'],['Aメロ','Bメロ','Aメロ','間奏','サビ','アウトロ'],['イントロ','Aメロ','サビ','Bメロ','Aメロ','サビ','アウトロ']];
+ const names=pick(forms), energy={'イントロ':.22,'Aメロ':.40,'Bメロ':.70,'サビ':.98,'間奏':.30,'アウトロ':.16};
  const labels={'イントロ':'序奏','Aメロ':'第一主題','Bメロ':'展開部','サビ':'到達点','間奏':'第二主題','アウトロ':'終結部'};
- const form=names.map(name=>({name,label:labels[name],bars:['イントロ','アウトロ','間奏'].includes(name)?pick([2,4]):pick([4,4,6,8]),energy:energy[name]}));
- // V58.1: retain complete thematic development and at least 60 seconds of score time.
- const minBars=Math.ceil(bpm/METER_BEATS[meter]);
- if(!form.some((x,i)=>x.name==='Aメロ'&&form.slice(0,i).some(y=>y.name==='Aメロ')&&form.slice(0,i).some(y=>y.name==='Bメロ'||y.name==='間奏'||y.name==='サビ'))){
-  const at=form.at(-1)?.name==='アウトロ'?form.length-1:form.length;
-  form.splice(at,0,{name:'Aメロ',label:labels['Aメロ'],bars:4,energy:energy['Aメロ']});
- }
- if(form.at(-1)?.name!=='アウトロ')form.push({name:'アウトロ',label:labels['アウトロ'],bars:2,energy:energy['アウトロ']});
- const expandable=form.filter(x=>['Aメロ','Bメロ','サビ'].includes(x.name));
- let total=form.reduce((n,x)=>n+x.bars,0),cursor=0;
- while(total<minBars){expandable[cursor++%expandable.length].bars+=4;total+=4;}
+ const seconds=105+Math.random()*65, unit=60*METER_BEATS[meter]/bpm;
+ const total=Math.max(Math.ceil(90/unit),Math.min(Math.floor(180/unit),Math.round(seconds/unit)));
+ const form=names.map(name=>({name,label:labels[name],bars:1,energy:energy[name]}));
+ const weights=names.map(n=>['イントロ','アウトロ','間奏'].includes(n)?1: n==='サビ'?3: 2.5);
+ for(let j=form.length;j<total;j++){let best=0;for(let i=1;i<form.length;i++)if(weights[i]/(form[i].bars+1)>weights[best]/(form[best].bars+1))best=i;form[best].bars++;}
 
  return {id:++serial14,start,end:start+form.reduce((n,x)=>n+x.bars,0),form,person,game,meter,bpm,key:null,scale:null};
 }
@@ -1567,7 +1558,7 @@ function planBacking19(queue,selection,bpm){
  const rows=[];let time=0;const beatMs=60000/bpm;
  for(const m of queue){m.backing19=[];m.backingInst19=selection.backing||m.inst;for(let i=0;i<m.notes.length;i++){const r=m.rhythm[i],h=m.harmony?.[i],len=r.beats;const inst=m.backingInst19;const key=m.accompanied&&h?`${inst.id}:${h.root}:${[...h.pcs].sort((a,b)=>a-b).join(',')}:${h.inversion??0}`:'none';rows.push({m,i,r,h,len,time,key,inst});time+=len;}}
  const styles=['longArp','hold','bassSplit','common','sync','sparse','wave'];const memory=new Map();let prev=[],prevInst=null,lastExtra={};
- for(let a=0;a<rows.length;){let b=a+1;while(b<rows.length&&rows[b].key===rows[a].key)b++;const first=rows[a],total=rows[b-1].time+rows[b-1].len-first.time;const sec=songSectionAt(first.r.measure);const sk=sec.name+':'+Math.floor(sec.offset/8)%2;if(!memory.has(sk))memory.set(sk,styles[Math.floor(Math.random()*styles.length)]);let style=memory.get(sk);if(bpm>=140&&total<=4)style='common';if(total>=7&&style==='sync')style='longArp';
+ for(let a=0;a<rows.length;){let b=a+1;while(b<rows.length&&rows[b].key===rows[a].key)b++;const first=rows[a],total=rows[b-1].time+rows[b-1].len-first.time;const sec=songSectionAt(first.r.measure);const sk=sec.name+':'+Math.floor(sec.offset/8)%2;if(!memory.has(sk))memory.set(sk,pick(({ 'イントロ':['sparse','hold'],'Aメロ':['common','longArp'],'Bメロ':['sync','bassSplit'],'サビ':['wave','bassSplit','common'],'間奏':['sparse','longArp'],'アウトロ':['hold','sparse']})[sec.name]||styles));let style=memory.get(sk);if(bpm>=140&&total<=4)style='common';if(total>=7&&style==='sync')style='longArp';
  let tones=first.key==='none'?[]:(first.m.basicPlan?.[first.i]||[]).filter(n=>first.h.pcs.includes(n%12)&&n>=first.inst.range[0]&&n<=first.inst.range[1]);tones=[...new Set(tones)].sort((x,y)=>x-y);if(tones.length>4)tones=tones.slice(0,4);if(bpm>=140&&tones.length>3)tones=tones.slice(0,3);
  // Retain exact common pitches when possible; avoid low-register clusters.
  if(prevInst===first.inst.id)for(const n of prev){if(first.h?.pcs.includes(n%12)&&!tones.includes(n)){const j=tones.findIndex(x=>x%12===n%12);if(j>=0)tones[j]=n;}}
@@ -1953,6 +1944,19 @@ function shape58(ns){const d=ns.slice(1).map((n,i)=>n-ns[i]);if(d.every(x=>x===0
 function draw58(weights){const e=Object.entries(weights).filter(x=>x[1]>0);let u=Math.random()*e.reduce((s,x)=>s+x[1],0);for(const [k,v] of e){u-=v;if(u<=0)return k;}return e.at(-1)?.[0]||'repeat';}
 function plan58(memory,aria,role,capacity,ref){if(!memory.length||role==='contrast'||capacity<5)return null;const source=ref||memory.at(-1);const lengths=[5,8,12,16,24,32].filter(l=>l<=capacity&&l<=source.intervals.length);if(!lengths.length)return null;const L=pick(lengths),offset=role==='fragment'?Math.floor(Math.random()*(source.intervals.length-L+1)):0;let ns=source.intervals.slice(offset,offset+L),gaps=(source.gaps||source.times?.slice(1).map((t,i)=>t-source.times[i])||[]).slice(offset,offset+L-1);if(gaps.length!==L-1||gaps.some(g=>!Number.isFinite(g)||g<=0))return null;const regular=gaps.every(g=>Math.abs(g-gaps[0])<=.08*gaps[0]);const stratum=shape58(ns)+'|'+(regular?'regular':'irregular');const weights={};for(const [genre,mix] of [[aria.primary,1-aria.mix],[aria.secondary,aria.mix]]){const row=motif58[genre]?.lengths[L];const w=row?.strata[stratum]||row?.weights;if(w)for(const [tag,v] of Object.entries(w))weights[tag]=(weights[tag]||0)+mix*v;}const tag=draw58(weights);let shift=0;if(tag==='retrograde'||tag==='retrograde_inversion'){ns.reverse();gaps.reverse();}if(tag==='inversion'||tag==='retrograde_inversion')ns=ns.map(n=>-n);if(tag==='transposition')shift=pick([-5,-3,3,5,7]);if(tag==='melodic_variation_proxy'){const i=1+Math.floor(Math.random()*(L-1));ns[i]+=pick([-2,-1,1,2]);}if(tag==='augmentation'||tag==='diminution')gaps=gaps.map(g=>g*(tag==='augmentation'?1.5:2/3));if(tag==='rhythmic_variation')gaps=gaps.map((g,i)=>g*(i%2?1.25:.75));ns=ns.map(n=>n-ns[0]);return {ns,gaps,shift,tag,anchor:source.anchor};}
 
+function development582(c,sec,ref,pitches){
+ if(!c.ns.length)return 0;
+ const mean=c.ns.reduce((a,b)=>a+b,0)/c.ns.length;
+ const p=pitches(c.chosen[0]);if(!p.length)return 0;
+ const center=(p[0]+p.at(-1))/2, span=p.at(-1)-p[0];
+ const target=center+Math.min(9,span*.3)*(sec.energy-.5)*2;
+ let cost=.35*Math.abs(mean-target);
+ if(ref&&['Aメロ','サビ'].includes(sec.name)){
+ const n=Math.min(8,c.ns.length,ref.intervals.length);
+ if(n>=3)cost+=2.5*Array.from({length:n},(_,i)=>Math.min(5,Math.abs(c.ns[i]-c.ns[0]-ref.intervals[i]))).reduce((a,b)=>a+b,0)/n;
+ }
+ return cost;
+}
 async function melodyFirst29(queue,bpm,token){
  const aria=track14.aria56??(track14.aria56=genre56(track14));const seed56=track14.seed57??=theme56(aria,track14.person.range<.9);const p57=current57();const recallLimit57=Math.round(clamp57(160+(p57.repeat-.04)*1800,96,400));const ariaShare57=clamp57(.30+p57.repeat*2,.30,.55);
  const plan51=rolePlan51();
@@ -1968,24 +1972,24 @@ async function melodyFirst29(queue,bpm,token){
  const motifPlan58=k%4===3?plans58[Math.floor(k/4)%16]:null;
  const chosen=[],ns=[],history=[];let score=0;const timing=[];let total=0;for(const x of rows){timing.push(total);total+=x.r.beats+(x.r.rest||0);}let t=k%4===0?.5:0,prev=previous;let lastIndex=-1;let length=1;
  while(t<total-.15&&chosen.length<(motifPlan58?32:24)){let idx=-1;for(let i=lastIndex+1;i<rows.length;i++){if(idx<0||Math.abs(timing[i]-t)<Math.abs(timing[idx]-t))idx=i;}if(idx<0)break;const x=rows[idx];let p=pitches(x);if(profile&&k%8===0&&chosen.length>0&&t<total-1&&Math.abs(x.r.beatPosition-Math.round(x.r.beatPosition))>.08){const h=x.m.harmony?.[x.i];if(h&&el.melodySelection.value!=='1'){const [lo,hi]=getRangeForMelody(x.m.inst);p=[...new Set([...p,...h.pcs.flatMap(pc=>[prev-2,prev-1,prev+1,prev+2].filter(n=>n>=lo&&n<=hi&&n%12===pc))])];}}if(!p.length)break;const mid=(p[0]+p.at(-1))/2;const learned=sample35(history,weights);const original=k%4!==0;const [delta,dur,gap]=(k%100<ariaShare57*100)?sample56(aria):original?[pick([-5,-3,-2,-2,-1,0,1,2,2,3,5,7]),pick([.5,1,1,1.5,2]),1]:learned;const energy=sec.energy??.5, phase=(sec.offset+t/Math.max(total,1)*count)/sec.bars;
- const globalPhase=Math.min(.999,(entries[a-count][0]-track14.start+t/Math.max(total,1)*count)/Math.max(1,track14.end-track14.start));const learnedArc=craft.curve[Math.max(0,Math.floor(globalPhase*8))][0];const arc=mid+(energy-.5)*8+Math.sin(Math.PI*phase)*2+Math.max(-8,Math.min(8,learnedArc))*.65;
- let target=prev===null?arc:prev+delta;target=target*.82+arc*.18;
+ const globalPhase=Math.min(.999,(entries[a-count][0]-track14.start+t/Math.max(total,1)*count)/Math.max(1,track14.end-track14.start));const learnedArc=craft.curve[Math.max(0,Math.floor(globalPhase*8))][0];const arc=mid+(energy-.5)*16+Math.sin(Math.PI*phase)*2+Math.max(-8,Math.min(8,learnedArc))*.65;
+ let target=prev===null?arc:prev+delta;target=target*.68+arc*.32;
  const chord=x.m.harmony?.[x.i], strong=x.r.beatPosition<.1||Math.abs(x.r.beatPosition-2)<.1;
  const scale=D.SCALES[x.m.scaleName], colors=scaleColor18(x.m.scaleName)||[];
  const pcCost=n=>Math.abs(n-target)+(chord&&strong&&!chord.pcs.includes(n%12)?3:0)-(colors.includes((n-x.m.key+120)%12)?.65:0);
-if(ref&&k<512&&chosen.length>0&&chosen.length<Math.min(5,ref.intervals.length)&&k%3!==2)target=ns[0]+ref.intervals[chosen.length]+(k%3===1?delta*.35:0);if(!ref&&recent&&phraseIndex%2===1&&k<192&&chosen.length>0&&chosen.length<Math.min(3,recent.intervals.length))target=ns[0]+recent.intervals[chosen.length]*(k%2?1:-1);if(chosen.length>0&&phraseIndex%2===1&&t>total*.65)target+=((k%3)-1)*2;if(!chosen.length&&['サビ','到達点'].includes(sec.name)&&!quiet)target+=3;
+if(ref&&k<768&&chosen.length>0&&chosen.length<Math.min(8,ref.intervals.length)&&k%3!==2)target=ns[0]+ref.intervals[chosen.length]+(k%3===1?delta*.35:0);if(!ref&&recent&&phraseIndex%2===1&&k<192&&chosen.length>0&&chosen.length<Math.min(3,recent.intervals.length))target=ns[0]+recent.intervals[chosen.length]*(k%2?1:-1);if(chosen.length>0&&phraseIndex%2===1&&t>total*.65)target+=((k%3)-1)*2;if(!chosen.length&&['サビ','到達点'].includes(sec.name)&&!quiet)target+=3;
  if(!ref&&old49&&k<recallLimit57&&chosen.length>0&&chosen.length<old49.intervals.length)target=ns[0]+old49.intervals[chosen.length]*(recall[1]?-1:1)+(k%5===0?delta*.3:0);
  if(!ref&&source51&&k>=160&&k<240&&chosen.length>0&&['fragment','repeat','return','rhythm','combine'].includes(role51)){const other=role51==='combine'&&chosen.length>=5?memory49.at(-2):source51;const j=role51==='combine'&&chosen.length>=5?chosen.length-5:chosen.length+offset51;if(other&&j<other.intervals.length){const base=role51==='combine'&&chosen.length>=5?ns[4]:ns[0];target=base+other.intervals[j]-(other.intervals[other===source51?offset51:0]||0);}}
  if(k%4===2&&chosen.length>0){const source=ref||((role51==='contrast')?null:seed56);if(source&&chosen.length<source.intervals.length){const j=chosen.length;target=ns[0]+source.intervals[j]*(role51==='fragment'?.8:1);}}
  if(motifPlan58&&chosen.length<motifPlan58.ns.length){const base=chosen.length?ns[0]:(motifPlan58.anchor??target)+motifPlan58.shift;target=base+motifPlan58.ns[chosen.length];}
- const win=p.reduce((a,b)=>pcCost(a)<=pcCost(b)?a:b);if(prev!==null){history.push(win-prev);score+=Math.abs(win-target)*.12;}chosen.push(x);ns.push(win);lastIndex=idx;length=Math.max(.5,Math.min(3,dur*(quiet?1.25:1)*(sec.name==='イントロ'||sec.name==='アウトロ'?1.45:sec.name==='Bメロ'?.8:1)));t=timing[idx]+length*Math.max(1,gap);if(k%4===2&&!ref&&role51!=='contrast'&&seed56.gaps[chosen.length-1]!=null)t=timing[idx]+Math.max(.25,seed56.gaps[chosen.length-1]*(phraseIndex%2?1.25:1));else if(ref&&k<512&&ref.gaps?.[chosen.length-1]!=null)t=timing[idx]+Math.max(.25,ref.gaps[chosen.length-1]);else if(old49&&k<recallLimit57&&chosen.length<old49.times.length)t=timing[idx]+Math.max(.25,(old49.times[chosen.length]-old49.times[chosen.length-1])*recall[2]);if(motifPlan58&&motifPlan58.gaps[chosen.length-1]!=null)t=timing[idx]+Math.max(.25,motifPlan58.gaps[chosen.length-1]);if(profile&&k%4===1&&t>total-Math.min(total*.2,profile.gap))break;}
+ const win=p.reduce((a,b)=>pcCost(a)<=pcCost(b)?a:b);if(prev!==null){history.push(win-prev);score+=Math.abs(win-target)*.12;}chosen.push(x);ns.push(win);lastIndex=idx;length=Math.max(.5,Math.min(3,dur*(quiet?1.25:1)*(sec.name==='イントロ'||sec.name==='アウトロ'||sec.name==='間奏'?1.65:sec.name==='Bメロ'?.72:sec.name==='サビ'?.90:1.15)));t=timing[idx]+length*Math.max(1,gap);if(k%4===2&&!ref&&role51!=='contrast'&&seed56.gaps[chosen.length-1]!=null)t=timing[idx]+Math.max(.25,seed56.gaps[chosen.length-1]*(phraseIndex%2?1.25:1));else if(ref&&k<768&&ref.gaps?.[chosen.length-1]!=null)t=timing[idx]+Math.max(.25,ref.gaps[chosen.length-1]);else if(old49&&k<recallLimit57&&chosen.length<old49.times.length)t=timing[idx]+Math.max(.25,(old49.times[chosen.length]-old49.times[chosen.length-1])*recall[2]);if(motifPlan58&&motifPlan58.gaps[chosen.length-1]!=null)t=timing[idx]+Math.max(.25,motifPlan58.gaps[chosen.length-1]);if(profile&&k%4===1&&t>total-Math.min(total*.2,profile.gap))break;}
  if(!chosen.length)continue;if(a===entries.length){const x=rows.at(-1),p=pitches(x).filter(n=>n%12===x.m.key);if(p.length){const n=p.reduce((a,b)=>Math.abs(a-ns.at(-1))<=Math.abs(b-ns.at(-1))?a:b);if(chosen.at(-1)===x)ns[ns.length-1]=n;else{chosen.push(x);ns.push(n);}}}
  if(ns.length!==chosen.length)continue;
  for(let j=0;j<ns.length;j++){const x=chosen[j],h=x.m.harmony?.[x.i],strong=x.r.beatPosition<.1||Math.abs(x.r.beatPosition-2)<.1;if(h&&!h.pcs.includes(ns[j]%12))score+=(strong?2.4:.4);}
  const end=chosen.at(-1),endChord=end.m.harmony?.[end.i];if(endChord&&!endChord.pcs.includes(ns.at(-1)%12))score+=3;
  const avg=ns.reduce((a,b)=>a+b,0)/ns.length;score+=.2*Math.abs(avg-(pitches(rows[0])[0]+pitches(rows[0]).at(-1))/2-((sec.energy??.5)-.5)*12);
 const ds=ns.slice(1).map((n,i)=>n-ns[i]),span=Math.max(...ns)-Math.min(...ns);score=score/ns.length+Math.max(0,span-(quiet?12:19))*.3+Math.max(0,3-span)*.5+ds.filter(d=>d===0).length*.7+ds.filter((d,i)=>i>0&&Math.abs(d)>4&&Math.sign(d)===Math.sign(ds[i-1])).length*.9;const turns=ds.filter((d,i)=>i>0&&d*ds[i-1]<0).length;const leapAnswer=ds.filter((d,i)=>Math.abs(d)>=4&&i+1<ds.length&&d*ds[i+1]<0&&Math.abs(ds[i+1])<=3).length;const peak=ns.indexOf(Math.max(...ns))/Math.max(1,ns.length-1);score+=Math.max(0,turns-3)*.55+Math.abs(peak-(sec.offset%8===0?.65:.4))*.8-leapAnswer*.6;score+=Math.max(0,chosen.length-total*1.6)*.3+Math.max(0,total*.35-chosen.length)*.5+Math.random()*.8;if(recent){const old=recent.intervals.slice(1).map((n,i)=>n-recent.intervals[i]);const n=Math.min(old.length,ds.length);if(n>=3){const same=ds.slice(0,n).filter((d,i)=>d===old[i]).length/n;if(same>=.8)score+=(ref?-.8:old49&&k<160?1:4)*same;else if(same>.5)score+=2*same;}}if(chosen.length<4&&total>=8)score+=8;const signature=ds.join(',')+'|'+chosen.map(x=>x.r.measure+':'+x.r.beatPosition).join(',');if(unique33.has(signature))continue;unique33.add(signature);const cross=tail33.concat(ns);const times34=chosen.map(x=>elapsed34+timing[rows.indexOf(x)]);if(matches33(cross.slice(1).map((n,i)=>n-cross[i]))||matchesRhythm34(cross,tailTimes34.concat(times34)))continue;if(priorPhrase33){const mean=ns.reduce((a,b)=>a+b,0)/ns.length;score+=.08*Math.abs(mean-priorPhrase33.mean-structure[0])+.10*Math.abs(ns.length/priorPhrase33.count-structure[1]);}score+=craftScore38(ns,chosen,total,previous,priorPhrase33,craft,(a-count/2)/entries.length);score+=score39(ns,chosen,times34,priorPhrase33,model39,(a-count/2)/entries.length);score+=score40(ns,chosen,times34,priorPhrase33,model40);score+=(track14.game?.35:.65)*folkScore42(ns,chosen,times34,priorPhrase33,total,folkProfile42(chosen[0].m.scaleName));score+=danceWeight*danceScore44(ns,times34,dance);if(ragWeight)score+=ragWeight*ragScore45(ns,times34,rag);if(jazzWeight46)score+=jazzWeight46*jazzScore46(ns,chosen,times34,jazzModel46,total);if(z47)score+=.35*jazzCross47(ns,chosen,z47)+.25*phrase48(ns,chosen,times34,priorPhrase33,jazz48[track14.jazzFeel47]);if(old49&&k<160)score-=.5;score+=hookScore55(ns,times34,ref,sec,total);shortlist33.push({chosen,ns,score,times34});}
- shortlist33.sort((a,b)=>a.score-b.score);const finalists33=shortlist33.slice(0,128).map(c=>{const d=c.ns.slice(1).map((n,i)=>n-c.ns[i]);const repeated=d.filter((n,i)=>i>1&&n===d[i-1]&&n===d[i-2]).length;return {...c,score:c.score+.85*score56(c.ns,c.times34,aria)+.22*c.chosen.reduce((v,x,j)=>v+vertical57(x.m.harmony?.[x.i]?.pcs||[],c.ns[j],p57),0)/Math.max(1,c.ns.length)+.35*repeated+(track14.game?.3*score52(c):0)+roleScore51(c,role51,memory49,plan51,phase51)};}).sort((a,b)=>a.score-b.score).slice(0,16);best=finalists33[0];if(best){priorPhrase33={gap:(best.times34.at(-1)-best.times34[0])/Math.max(1,best.ns.length-1),last:best.ns.at(-1),mean:best.ns.reduce((a,b)=>a+b,0)/best.ns.length,count:best.ns.length,intervals:best.ns.map(n=>n-best.ns[0])};tail33=tail33.concat(best.ns).slice(-10);tailTimes34=tailTimes34.concat(best.times34).slice(-10);}
+ shortlist33.sort((a,b)=>a.score-b.score);const finalists33=shortlist33.slice(0,128).map(c=>{const d=c.ns.slice(1).map((n,i)=>n-c.ns[i]);const repeated=d.filter((n,i)=>i>1&&n===d[i-1]&&n===d[i-2]).length;return {...c,score:c.score+development582(c,sec,ref,pitches)+.85*score56(c.ns,c.times34,aria)+.22*c.chosen.reduce((v,x,j)=>v+vertical57(x.m.harmony?.[x.i]?.pcs||[],c.ns[j],p57),0)/Math.max(1,c.ns.length)+.35*repeated+(track14.game?.3*score52(c):0)+roleScore51(c,role51,memory49,plan51,phase51)};}).sort((a,b)=>a.score-b.score).slice(0,16);best=finalists33[0];if(best){priorPhrase33={gap:(best.times34.at(-1)-best.times34[0])/Math.max(1,best.ns.length-1),last:best.ns.at(-1),mean:best.ns.reduce((a,b)=>a+b,0)/best.ns.length,count:best.ns.length,intervals:best.ns.map(n=>n-best.ns[0])};tail33=tail33.concat(best.ns).slice(-10);tailTimes34=tailTimes34.concat(best.times34).slice(-10);}
  elapsed34+=rows.reduce((a,x)=>a+x.r.beats+(x.r.rest||0),0);if(!best){tail33=[];tailTimes34=[];priorPhrase33=null;continue;}const selected=new Map(best.chosen.map((x,j)=>[x,best.ns[j]]));for(const x of rows){x.r.silent26=!selected.has(x);x.r.breath26=x.r.silent26;x.r.hook21=true;if(selected.has(x)){x.m.notes[x.i]=selected.get(x);x.r.articulation=.94;x.r.lyricalVelocity=Math.round((sec.energy-.5)*12)+3+Math.round(5*Math.sin(Math.PI*best.chosen.indexOf(x)/Math.max(1,best.chosen.length-1)));x.r.phraseEnd40=x===best.chosen.at(-1);previous=selected.get(x);}}
  memory49.push({anchor:best.ns[0],bar:entries[a-count][0],intervals:best.ns.map(n=>n-best.ns[0]),times:best.times34});if(memory49.length>80)memory49.shift();
  if(!themes.has(themeKey))themes.set(themeKey,{anchor:best.ns[0],intervals:best.ns.map(n=>n-best.ns[0]),gaps:best.times34.slice(1).map((t,i)=>t-best.times34[i]),pattern:chunk.map(e=>best.chosen.filter(x=>e[1].includes(x)).map(x=>x.r.beatPosition/(METER_BEATS[x.r.meter]||4)))});
@@ -2079,7 +2083,7 @@ async function precomposeSong(token){
  const endBar=track14.end;
  // A small number of notes per question can require hundreds of questions.
  // Guard against infinite generation if the rhythm configuration changes.
- for(let i=0;i<900;i++){
+ for(let i=0;i<Math.max(900,(endBar-startingBar)*20);i++){
   const bar=songRhythmCarry?.bar??songMeasure;
   if(bar>=endBar)break;
   const m=generateMelody();
@@ -2087,9 +2091,17 @@ async function precomposeSong(token){
   previousMelodyEnding=m.notes.at(-1);
   if(i%6===5){await new Promise(resolve=>setTimeout(resolve,0));if(token!==runToken)return;}
   const after=songRhythmCarry?.bar??songMeasure;
-  if(after<=bar&&i>850)break;
+  if(after<bar)throw new Error("楽曲生成位置が逆行しました");
  }
+ if((songRhythmCarry?.bar??songMeasure)<endBar)throw new Error('Ver.58.2: 楽曲生成が途中で終了しました');
  await compareSongs41(composedSongQueue,track14.bpm,token);if(token!==runToken)return;
+ const scoreBeats=composedSongQueue.reduce((sum,m)=>sum+m.rhythm.reduce((v,r)=>v+r.beats+(r.rest||0),0),0);
+ const expectedBeats=(endBar-startingBar)*METER_BEATS[track14.meter];
+ if(!Number.isFinite(scoreBeats)||Math.abs(scoreBeats-expectedBeats)>1e-5)throw new Error('Ver.58.2: 楽曲の拍数が設計と一致しません');
+ const scoreSeconds=scoreBeats*60/track14.bpm;
+ if(scoreSeconds<90-1e-6||scoreSeconds>180+1e-6)throw new Error('Ver.58.2: 楽曲時間が範囲外です');
+ console.info('Ver.58.2', {scoreSeconds,bpm:track14.bpm,form:track14.form});
+
  const last=composedSongQueue.at(-1);if(last){const i=Math.max(0,last.rhythm.findLastIndex(r=>!r.silent26)),[lo,hi]=getRangeForMelody(last.inst);const ns=[];for(let n=lo;n<=hi;n++)if(n%12===last.key)ns.push(n);if(ns.length)last.notes[i]=ns.reduce((a,b)=>Math.abs(a-last.notes[i])<=Math.abs(b-last.notes[i])?a:b);last.rhythm[i].articulation=.99;last.end14=true;}
 
  for(let i=0;i<composedSongQueue.length;i++){
@@ -2363,7 +2375,7 @@ async function runMelody(token){
       else {releaseLead30();await playSingleFor(m.inst,m.notes[i],soundMs,token,rhythm?.lyricalVelocity??0);}
     }
     else await sleep(soundMs);
-    if(rhythm&&musicGoal()==='song'&&newSongBoundary(rhythm.measure+1)&&rhythm.phraseEnd&&i===m.notes.length-1){
+    if(rhythm&&musicGoal()==='song'&&newSongBoundary(rhythm.measure+1)&&rhythm.beatPosition+rhythm.beats>=METER_BEATS[rhythm.meter]-1e-6&&i===m.notes.length-1){
       clearArrangement();for(const n of accompaniment)synth.noteOff(1,n);accompaniment=[];
       await sleep(Math.min(1800,beatMs*1.7));
     }
